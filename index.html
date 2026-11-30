@@ -134,6 +134,11 @@
     
     .share-btn { width: 100%; padding: 12px; border: none; border-radius: 12px; background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; transition: all 0.2s; }
     .share-btn:hover { background: #1e293b; }
+
+    .source-card { max-width: 920px; width: 100%; margin-top: 24px; font-size: 0.88rem; line-height: 1.7; }
+    .source-card summary { cursor: pointer; font-weight: 700; color: #334155; }
+    .source-card ul { margin: 10px 0 0 20px; color: #475569; }
+    .source-card a { color: #c2410c; }
   </style>
 </head>
 <body>
@@ -162,10 +167,10 @@
 
       <div class="section-title">🍬 2. 甜度設定</div>
       <div class="btn-group" id="sugarGroup">
-        <div class="btn-option" data-type="sugar" data-name="無糖" data-cal="0">無糖 (0g)</div>
-        <div class="btn-option active" data-type="sugar" data-name="微糖" data-cal="60">微糖 (15g)</div>
-        <div class="btn-option" data-type="sugar" data-name="半糖" data-cal="100">半糖 (25g)</div>
-        <div class="btn-option" data-type="sugar" data-name="全糖" data-cal="200">全糖 (50g)</div>
+        <div class="btn-option" data-type="sugar" data-name="無糖" data-ratio="0">無糖 (0g)</div>
+        <div class="btn-option active" data-type="sugar" data-name="微糖" data-ratio="0.3">微糖 (15g)</div>
+        <div class="btn-option" data-type="sugar" data-name="半糖" data-ratio="0.5">半糖 (25g)</div>
+        <div class="btn-option" data-type="sugar" data-name="全糖" data-ratio="1">全糖 (50g)</div>
       </div>
 
       <div class="section-title">🧊 3. 冰塊溫度</div>
@@ -177,10 +182,10 @@
 
       <div class="section-title">🧋 4. 加料區（可複選）</div>
       <div class="btn-group" id="toppingGroup">
-        <div class="btn-option" data-name="波霸珍珠" data-cal="180" data-top="pearl">波霸珍珠 (+180k)</div>
-        <div class="btn-option" data-name="椰果" data-cal="120" data-top="jelly">椰果 (+120k)</div>
-        <div class="btn-option" data-name="布丁" data-cal="110" data-top="pudding">布丁 (+110k)</div>
-        <div class="btn-option" data-name="仙草凍" data-cal="40" data-top="grass">仙草凍 (+40k)</div>
+        <div class="btn-option" data-name="波霸珍珠" data-cal="261" data-top="pearl">波霸珍珠 (+261 kcal)</div>
+        <div class="btn-option" data-name="椰果" data-cal="141" data-top="jelly">椰果 (+141 kcal)</div>
+        <div class="btn-option" data-name="布丁" data-cal="110" data-top="pudding">布丁 (+110 kcal)</div>
+        <div class="btn-option" data-name="仙草凍" data-cal="77" data-top="grass">仙草凍 (+77 kcal)</div>
       </div>
 
       <div class="action-bar">
@@ -219,15 +224,15 @@
       <div class="section-title">🏃 想消耗這杯，需要運動：</div>
       <div class="exercise-grid">
         <div class="exercise-box">
-          <div class="exercise-title">慢跑 (60kg)</div>
+          <div class="exercise-title">慢跑 (8km/h)</div>
           <div class="exercise-val" id="runVal">1.0 km</div>
         </div>
         <div class="exercise-box">
-          <div class="exercise-title">跳繩</div>
+          <div class="exercise-title">跳繩 (快)</div>
           <div class="exercise-val" id="ropeVal">6 分鐘</div>
         </div>
         <div class="exercise-box">
-          <div class="exercise-title">爬樓梯</div>
+          <div class="exercise-title">上樓梯</div>
           <div class="exercise-val" id="stairsVal">600 階</div>
         </div>
       </div>
@@ -236,12 +241,32 @@
     </div>
   </div>
 
+  <details class="card source-card">
+    <summary>📚 數據來源與計算方式</summary>
+    <ul>
+      <li><b>糖量</b>：大杯全糖烏龍茶約 700ml、外加糖約 57.4g（<a href="https://www.mohw.gov.tw/cp-2704-37231-1.html" target="_blank" rel="noopener">國健署，2017</a>），換算為每 ml 0.082g，再乘容量與甜度比例（微糖 30%、半糖 50%，為本站假設）。每克糖 4 kcal。</li>
+      <li><b>配料</b>：市售一份的熱量，珍珠 261、椰果 141、布丁 110、仙草 77 kcal（<a href="https://health.udn.com/health/story/6037/7040623" target="_blank" rel="noopener">營養師程涵宇整理，2023</a>）。各店差異大，例如另一份整理中大杯珍珠為 200、椰果為 65 kcal（<a href="https://health.tvbs.com.tw/nutrition/336819" target="_blank" rel="noopener">營養師郭彥廷，2022</a>）。配料不隨杯型放大。</li>
+      <li><b>運動</b>：慢跑 8.2、跳繩（快）12.6、上樓梯 8.4，單位為 kcal／公斤／小時（<a href="https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=571&amp;pid=9738" target="_blank" rel="noopener">國健署各類運動消耗熱量表</a>）。</li>
+      <li><b>茶底</b>：鮮奶茶 160、厚奶茶 280、抹茶拿鐵 220 kcal（中杯）為本站估算值，無官方出處；大杯乘 1.4。</li>
+      <li><b>白飯</b>：以一碗 280 kcal 估算。</li>
+      <li>結果僅供參考，實際數值以店家標示為準。</li>
+    </ul>
+  </details>
+
   <script>
+    // ===== 計算常數（出處見頁面下方「數據來源」） =====
+    const SUGAR_G_PER_ML = 57.4 / 700;  // 國健署：大杯全糖烏龍茶約 700ml，外加糖約 57.4g
+    const KCAL_PER_G_SUGAR = 4;
+    const RICE_KCAL = 280;
+    const MET = { run: 8.2, rope: 12.6, stairs: 8.4 };  // 國健署：每公斤每小時消耗大卡
+    const RUN_KMH = 8;
+    let weight = 60;
+
     let sizeScale = 1.0;
     let baseCal = 0;
     let baseName = "無糖青茶";
     let teaColor = "#f59e0b";
-    let sugarCal = 60;
+    let sugarRatio = 0.3;
     let sugarName = "微糖";
     let iceCount = 2;
     let activeToppings = new Map();
@@ -291,7 +316,7 @@
     });
 
     bindRadio('sugarGroup', (btn) => {
-      sugarCal = parseInt(btn.dataset.cal);
+      sugarRatio = parseFloat(btn.dataset.ratio);
       sugarName = btn.dataset.name;
     });
 
@@ -316,17 +341,24 @@
       });
     });
 
-    // 配料以「份」計算，不隨杯型放大；茶底與糖才乘上容量係數
+    // 配料以「份」計算，不隨杯型放大；茶底與糖依容量計算
+    function calcSugar(ratio = sugarRatio) {
+      return SUGAR_G_PER_ML * 500 * sizeScale * ratio;
+    }
+
     function calcTotal() {
       let toppingCal = 0;
       activeToppings.forEach(item => toppingCal += item.cal);
-      return Math.round((baseCal + sugarCal) * sizeScale + toppingCal);
+      return Math.round(baseCal * sizeScale + calcSugar() * KCAL_PER_G_SUGAR + toppingCal);
+    }
+
+    function minutesFor(total, met) {
+      return total / (met * weight / 60);
     }
 
     function updateSugarLabels() {
       document.querySelectorAll('#sugarGroup .btn-option').forEach(btn => {
-        const grams = parseInt(btn.dataset.cal) / 4 * sizeScale;
-        btn.innerText = `${btn.dataset.name} (${Math.round(grams)}g)`;
+        btn.innerText = `${btn.dataset.name} (${calcSugar(parseFloat(btn.dataset.ratio)).toFixed(1)}g)`;
       });
     }
 
@@ -354,8 +386,7 @@
         toppingContainer.appendChild(div);
       });
 
-      const bowlOfRice = (total / 280).toFixed(1);
-      foodEquiv.innerText = `相當於約 ${bowlOfRice} 碗白飯 🍚 (或 ${(total / 550).toFixed(1)} 份大麥克)`;
+      foodEquiv.innerText = `相當於約 ${(total / RICE_KCAL).toFixed(1)} 碗白飯 🍚`;
 
       cupWrapper.classList.remove('shake');
       if (total <= 250) {
@@ -377,9 +408,9 @@
       }
       lastTotal = total;
 
-      runVal.innerText = (total / 60).toFixed(1) + " km";
-      ropeVal.innerText = Math.round(total / 10) + " 分鐘";
-      stairsVal.innerText = Math.round(total / 0.1) + " 階";
+      runVal.innerText = (minutesFor(total, MET.run) / 60 * RUN_KMH).toFixed(1) + " km";
+      ropeVal.innerText = Math.round(minutesFor(total, MET.rope)) + " 分鐘";
+      stairsVal.innerText = Math.round(minutesFor(total, MET.stairs)) + " 分鐘";
     }
 
     function batch(fn) {
