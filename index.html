@@ -148,8 +148,8 @@
     <div class="card">
       <div class="section-title">📏 0. 杯型容量</div>
       <div class="btn-group" id="sizeGroup">
-        <div class="btn-option active" data-scale="1.0">中杯 500ml</div>
-        <div class="btn-option" data-scale="1.4">大杯 700ml (x1.4)</div>
+        <div class="btn-option active" data-name="中杯" data-scale="1.0">中杯 500ml</div>
+        <div class="btn-option" data-name="大杯" data-scale="1.4">大杯 700ml</div>
       </div>
 
       <div class="section-title">🍵 1. 茶湯基底</div>
@@ -170,9 +170,9 @@
 
       <div class="section-title">🧊 3. 冰塊溫度</div>
       <div class="btn-group" id="iceGroup">
-        <div class="btn-option" data-ice="0">完全去冰</div>
-        <div class="btn-option active" data-ice="2">微冰</div>
-        <div class="btn-option" data-ice="3">正常冰</div>
+        <div class="btn-option" data-name="完全去冰" data-ice="0">完全去冰</div>
+        <div class="btn-option active" data-name="微冰" data-ice="2">微冰</div>
+        <div class="btn-option" data-name="正常冰" data-ice="3">正常冰</div>
       </div>
 
       <div class="section-title">🧋 4. 加料區（可複選）</div>
@@ -245,6 +245,8 @@
     let sugarName = "微糖";
     let iceCount = 2;
     let activeToppings = new Map();
+    let batching = false;   // 批次操作時暫停重繪，避免連續觸發抖動
+    let lastTotal = 0;
 
     const cupWrapper = document.getElementById('cupWrapper');
     const cupBody = document.getElementById('cupBody');
@@ -314,11 +316,24 @@
       });
     });
 
-    function updateApp() {
+    // 配料以「份」計算，不隨杯型放大；茶底與糖才乘上容量係數
+    function calcTotal() {
       let toppingCal = 0;
       activeToppings.forEach(item => toppingCal += item.cal);
-      const subtotal = baseCal + sugarCal + toppingCal;
-      const total = Math.round(subtotal * sizeScale);
+      return Math.round((baseCal + sugarCal) * sizeScale + toppingCal);
+    }
+
+    function updateSugarLabels() {
+      document.querySelectorAll('#sugarGroup .btn-option').forEach(btn => {
+        const grams = parseInt(btn.dataset.cal) / 4 * sizeScale;
+        btn.innerText = `${btn.dataset.name} (${Math.round(grams)}g)`;
+      });
+    }
+
+    function updateApp() {
+      if (batching) return;
+      const total = calcTotal();
+      updateSugarLabels();
       totalCalEl.innerText = total;
 
       liquidBox.style.background = teaColor;
@@ -355,29 +370,36 @@
         warnBadge.innerText = "熱量炸彈 💥 建議分次喝！";
         warnBadge.style.background = "#fee2e2";
         warnBadge.style.color = "#991b1b";
-        void cupWrapper.offsetWidth;
-        cupWrapper.classList.add('shake');
+        if (lastTotal <= 500) {   // 只在「跨過」500 kcal 時抖動一次
+          void cupWrapper.offsetWidth;
+          cupWrapper.classList.add('shake');
+        }
       }
+      lastTotal = total;
 
       runVal.innerText = (total / 60).toFixed(1) + " km";
       ropeVal.innerText = Math.round(total / 10) + " 分鐘";
       stairsVal.innerText = Math.round(total / 0.1) + " 階";
     }
 
-    document.getElementById('randomBtn').addEventListener('click', () => {
-      const baseOptions = document.querySelectorAll('#baseGroup .btn-option');
-      baseOptions[Math.floor(Math.random() * baseOptions.length)].click();
+    function batch(fn) {
+      batching = true;
+      fn();
+      batching = false;
+      updateApp();
+    }
 
-      const sugarOptions = document.querySelectorAll('#sugarGroup .btn-option');
-      sugarOptions[Math.floor(Math.random() * sugarOptions.length)].click();
-
-      toppingBtns.forEach(btn => {
-        if (btn.classList.contains('active')) btn.click();
-        if (Math.random() > 0.5) btn.click();
+    document.getElementById('randomBtn').addEventListener('click', () => batch(() => {
+      ['sizeGroup', 'baseGroup', 'sugarGroup', 'iceGroup'].forEach(id => {
+        const opts = document.querySelectorAll(`#${id} .btn-option`);
+        opts[Math.floor(Math.random() * opts.length)].click();
       });
-    });
+      toppingBtns.forEach(btn => {
+        if (btn.classList.contains('active') !== (Math.random() > 0.5)) btn.click();
+      });
+    }));
 
-    document.getElementById('resetBtn').addEventListener('click', () => {
+    document.getElementById('resetBtn').addEventListener('click', () => batch(() => {
       document.querySelector('#sizeGroup .btn-option').click();
       document.querySelector('#baseGroup .btn-option').click();
       document.querySelectorAll('#sugarGroup .btn-option')[1].click();
@@ -385,13 +407,15 @@
       toppingBtns.forEach(btn => {
         if (btn.classList.contains('active')) btn.click();
       });
-    });
+    }));
 
     document.getElementById('shareBtn').addEventListener('click', () => {
       let toppingsArr = [];
       activeToppings.forEach(item => toppingsArr.push(item.name));
       const toppingStr = toppingsArr.length > 0 ? ` + ${toppingsArr.join('、')}` : '';
-      const text = `【今日手搖飲特調】\n🥤 品項：${baseName} (${sugarName})${toppingStr}\n🔥 總熱量：${totalCalEl.innerText} kcal\n🏃 需慢跑：${runVal.innerText}！`;
+      const sizeName = document.querySelector('#sizeGroup .active').dataset.name;
+      const iceName = document.querySelector('#iceGroup .active').dataset.name;
+      const text = `【今日手搖飲特調】\n🥤 品項：${sizeName}${baseName}（${sugarName}、${iceName}）${toppingStr}\n🔥 總熱量：${totalCalEl.innerText} kcal\n🏃 需慢跑：${runVal.innerText}`;
 
       navigator.clipboard.writeText(text).then(() => {
         alert("已複製飲料小卡到剪貼簿！可直接貼給朋友分享～");
