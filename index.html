@@ -148,6 +148,15 @@
     .weight-row { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; }
     .weight-row input { flex: 1; min-width: 0; accent-color: var(--primary); }
     .weight-row output { min-width: 56px; text-align: right; color: #c2410c; }
+
+    .log-btn { background: var(--primary-hover); }
+    .log-btn:hover { background: #c2410c; }
+    .log-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
+    .log-list li { display: flex; align-items: center; gap: 8px; background: #faf8f5; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .log-list span { flex: 1; min-width: 0; }
+    .log-list b { white-space: nowrap; color: #c2410c; }
+    .log-list button, .log-foot button { border: none; background: #f1f5f9; color: #475569; border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 0.82rem; }
+    .log-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -231,7 +240,7 @@
       </div>
 
       <div class="sugar-box">
-        <div class="sugar-head"><span>🍬 糖量 vs. 每日建議上限</span><b id="sugarText">0 / 45 g</b></div>
+        <div class="sugar-head"><span>🍬 今日糖量（已記錄＋這杯）</span><b id="sugarText">0 / 45 g</b></div>
         <div class="bar"><div class="bar-fill" id="sugarBar"></div></div>
         <div class="sugar-note" id="sugarNote"></div>
       </div>
@@ -258,7 +267,12 @@
         </div>
       </div>
 
+      <button class="share-btn log-btn" id="logBtn">➕ 記錄這杯到今日</button>
       <button class="share-btn" id="shareBtn">📋 複製今日手搖飲小卡</button>
+
+      <div class="section-title">📒 今日紀錄</div>
+      <ul class="log-list" id="logList"></ul>
+      <div class="log-foot"><span id="logSum"></span><button id="clearBtn">全部清除</button></div>
     </div>
   </div>
 
@@ -385,7 +399,7 @@
 
     function updateSugarBar() {
       const limit = sugarLimit();
-      const grams = calcSugar();
+      const grams = todayLog().reduce((s, x) => s + x.sugar, 0) + calcSugar();
       const pct = grams / limit * 100;
       const bar = document.getElementById('sugarBar');
       bar.style.width = Math.min(pct, 100) + '%';
@@ -395,6 +409,72 @@
         ? `已超過建議上限 ${(grams - limit).toFixed(1)} g（${Math.round(pct)}%）`
         : `佔建議上限 ${Math.round(pct)}%，還剩 ${(limit - grams).toFixed(1)} g`;
     }
+
+    // ===== 今日紀錄：存在瀏覽器 localStorage，換日自動歸零 =====
+    let logCache = { date: '', items: [] };
+
+    function todayKey() {
+      const n = new Date();
+      return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`;
+    }
+
+    function todayLog() {
+      if (logCache.date !== todayKey()) logCache = { date: todayKey(), items: [] };
+      return logCache.items;
+    }
+
+    function loadLog() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('bobafit-log'));
+        if (saved && saved.date === todayKey() && Array.isArray(saved.items)) {
+          logCache = { date: saved.date, items: saved.items.filter(x => x && typeof x.name === 'string' && Number.isFinite(x.kcal) && Number.isFinite(x.sugar)) };
+        }
+      } catch (e) {}
+    }
+
+    function saveLog() {
+      try { localStorage.setItem('bobafit-log', JSON.stringify(logCache)); } catch (e) {}
+      renderLog();
+      updateSugarBar();
+    }
+
+    function drinkName() {
+      const pick = id => document.querySelector(`#${id} .active`).dataset.name;
+      const tops = [...activeToppings.values()].map(x => x.name).join('、');
+      return `${pick('sizeGroup')}${baseName}（${sugarName}、${pick('iceGroup')}）${tops ? ' + ' + tops : ''}`;
+    }
+
+    function renderLog() {
+      const items = todayLog();
+      const list = document.getElementById('logList');
+      list.innerHTML = '';
+      items.forEach((x, i) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        name.textContent = x.name;
+        const kcal = document.createElement('b');
+        kcal.textContent = `${x.kcal} kcal`;
+        const del = document.createElement('button');
+        del.textContent = '刪除';
+        del.addEventListener('click', () => { items.splice(i, 1); saveLog(); });
+        li.append(name, kcal, del);
+        list.appendChild(li);
+      });
+      const sum = k => items.reduce((s, x) => s + x[k], 0);
+      document.getElementById('logSum').innerText = items.length
+        ? `共 ${items.length} 杯，${sum('kcal')} kcal、糖 ${sum('sugar').toFixed(1)} g`
+        : '今天還沒有紀錄';
+      document.getElementById('clearBtn').hidden = items.length === 0;
+    }
+
+    document.getElementById('logBtn').addEventListener('click', () => {
+      todayLog().push({ name: drinkName(), kcal: calcTotal(), sugar: calcSugar() });
+      saveLog();
+    });
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      logCache.items = [];
+      saveLog();
+    });
 
     const weightRange = document.getElementById('weightRange');
     weightRange.addEventListener('input', () => {
@@ -500,12 +580,7 @@
     }));
 
     document.getElementById('shareBtn').addEventListener('click', () => {
-      let toppingsArr = [];
-      activeToppings.forEach(item => toppingsArr.push(item.name));
-      const toppingStr = toppingsArr.length > 0 ? ` + ${toppingsArr.join('、')}` : '';
-      const sizeName = document.querySelector('#sizeGroup .active').dataset.name;
-      const iceName = document.querySelector('#iceGroup .active').dataset.name;
-      const text = `【今日手搖飲特調】\n🥤 品項：${sizeName}${baseName}（${sugarName}、${iceName}）${toppingStr}\n🔥 總熱量：${totalCalEl.innerText} kcal\n🏃 需慢跑：${runVal.innerText}`;
+      const text = `【今日手搖飲特調】\n🥤 品項：${drinkName()}\n🔥 總熱量：${totalCalEl.innerText} kcal\n🏃 需慢跑：${runVal.innerText}`;
 
       navigator.clipboard.writeText(text).then(() => {
         alert("已複製飲料小卡到剪貼簿！可直接貼給朋友分享～");
@@ -513,6 +588,8 @@
     });
 
     restoreWeight();
+    loadLog();
+    renderLog();
     updateApp();
   </script>
 </body>
