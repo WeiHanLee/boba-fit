@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BobaFit 手搖飲熱量換算器 Pro</title>
+  <style>
+    :root {
+      --bg: #fffbf5;
+      --card: #ffffff;
+      --primary: #f97316;
+      --primary-hover: #ea580c;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #f1e5d8;
+      --tea-color: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg); color: var(--text); padding: 24px 16px; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+    .container { max-width: 920px; width: 100%; display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 24px; }
+    .container { grid-template-areas: "menu preview" "menu stats"; grid-template-rows: auto 1fr; }
+    .preview { grid-area: preview; }
+    .menu { grid-area: menu; align-self: start; position: sticky; top: 16px; }
+    .stats-card { grid-area: stats; }
+    
+    header { grid-column: 1 / -1; text-align: center; margin-bottom: 8px; }
+    header h1 { font-size: 2rem; color: var(--primary); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    header p { color: var(--text-muted); font-size: 0.95rem; margin-top: 6px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px; box-shadow: 0 8px 24px rgba(249, 115, 22, 0.06); }
+    .section-title { font-size: 0.95rem; font-weight: 700; margin: 14px 0 8px; color: #334155; display: flex; align-items: center; gap: 6px; }
+    .section-title:first-child { margin-top: 0; }
+    
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-option { flex: 1; min-width: 70px; text-align: center; padding: 8px 10px; border: 1.5px solid var(--border); background: #faf8f5; border-radius: 10px; cursor: pointer; font-size: 0.88rem; font-weight: 500; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); user-select: none; }
+    .btn-option:hover { border-color: var(--primary); transform: translateY(-1px); }
+    .btn-option.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; box-shadow: 0 4px 10px rgba(249, 115, 22, 0.25); }
+
+    /* 快捷功能列 */
+    .action-bar { display: flex; gap: 10px; margin-top: 18px; }
+    .action-btn { flex: 1; padding: 10px; border: none; border-radius: 10px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-random { background: #fef08a; color: #854d0e; }
+    .btn-random:hover { background: #fde047; }
+    .btn-reset { background: #f1f5f9; color: #475569; }
+    .btn-reset:hover { background: #e2e8f0; }
+
+    /* 手搖杯整體元件 */
+    .cup-area { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; height: 270px; padding-top: 15px; }
+    .cup-wrapper { width: 140px; position: relative; display: flex; flex-direction: column; align-items: center; }
+    
+    /* 吸管：支援大杯平滑長高 */
+    .straw { 
+      width: 14px; 
+      height: 185px; /* 中杯吸管長度 */
+      background: repeating-linear-gradient(45deg, #ef4444, #ef4444 8px, #ffffff 8px, #ffffff 16px); 
+      position: absolute; 
+      top: -20px; 
+      left: 54%; 
+      transform: translateX(-50%) rotate(8deg); 
+      border-radius: 4px; 
+      z-index: 10; 
+      box-shadow: 1px 2px 5px rgba(0,0,0,0.15); 
+      transition: height 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .straw.large-straw {
+      height: 225px; /* 大杯吸管同步長高 */
+    }
+    
+    .cup-rim { 
+      width: 140px; height: 14px; 
+      background: #e2e8f0; 
+      border: 3px solid #64748b; 
+      border-radius: 8px; 
+      z-index: 5; 
+      position: relative; 
+    }
+    
+    .cup-body { 
+      width: 132px; 
+      height: 160px; /* 中杯預設高度 */
+      margin-top: -3px; 
+      background: rgba(255, 255, 255, 0.4); 
+      border: 3px solid #64748b; 
+      border-top: none; 
+      border-radius: 0 0 24px 24px; 
+      overflow: hidden; 
+      display: flex; flex-direction: column-reverse; 
+      backdrop-filter: blur(2px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.06);
+      transition: height 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .cup-body.large-cup { 
+      height: 200px; /* 大杯高度 */
+    }
+
+    .cup-wrapper.shake { animation: shake 0.5s ease-in-out; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .liquid { width: 100%; height: 88%; background: var(--tea-color); transition: background 0.4s ease; position: relative; display: flex; flex-direction: column-reverse; }
+    
+    /* 冰塊視覺 */
+    .ice-cubes { position: absolute; top: 6px; width: 100%; display: flex; justify-content: space-around; padding: 0 8px; z-index: 4; }
+    .ice { width: 22px; height: 18px; background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 4px; transform: rotate(12deg); backdrop-filter: blur(1px); }
+    
+    /* 配料沉積層（色彩重調，告別撞色） */
+    .topping-layer { width: 100%; transition: all 0.3s ease; }
+    .topping-pearl { background: radial-gradient(circle, #0f172a 65%, transparent 68%); background-size: 14px 14px; }
+    /* 椰果：半透明乳白椰果凍質感 + 晶亮微光紋理 */
+    .topping-jelly { 
+      background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.85) 12px, rgba(241, 245, 249, 0.6) 12px, rgba(241, 245, 249, 0.6) 18px); 
+      border-top: 2px solid rgba(255, 255, 255, 0.95);
+      border-bottom: 1px solid rgba(203, 213, 225, 0.5);
+    }
+    /* 布丁：經典濃郁雞蛋布丁黃 + 焦糖底層 */
+    .topping-pudding { 
+      background: #facc15; 
+      border-top: 3px solid #78350f; /* 焦糖頂邊 */
+      box-shadow: inset 0 -3px 6px rgba(180, 83, 9, 0.2);
+    }
+    .topping-grass { background: #1e293b; border-top: 2px solid #0f172a; }
+
+    /* 熱量與代價儀表板 */
+    .stats-card { display: flex; flex-direction: column; gap: 14px; }
+    .calorie-box { text-align: center; padding: 16px; background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border-radius: 16px; border: 1px solid #fed7aa; }
+    .calorie-num { font-size: 2.6rem; font-weight: 800; color: var(--primary); line-height: 1.1; }
+    .food-equiv { font-size: 0.88rem; color: #7c2d12; margin-top: 6px; font-weight: 500; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; margin-top: 8px; }
+
+    .exercise-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .exercise-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 12px 6px; text-align: center; }
+    .exercise-val { font-size: 1.15rem; font-weight: 700; color: #0284c7; margin-top: 4px; }
+    .exercise-title { font-size: 0.78rem; color: var(--text-muted); }
+    
+    .share-btn { width: 100%; padding: 12px; border: none; border-radius: 12px; background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+    .share-btn:hover { background: #1e293b; }
+
+    .source-card { max-width: 920px; width: 100%; margin-top: 24px; font-size: 0.88rem; line-height: 1.7; }
+    .source-card summary { cursor: pointer; font-weight: 700; color: #334155; }
+    .source-card ul { margin: 10px 0 0 20px; color: #475569; }
+    .source-card a { color: #c2410c; }
+
+    .sugar-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .sugar-head b { white-space: nowrap; }
+    .sugar-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
+    .bar { display: flex; height: 12px; background: #f1f5f9; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+    .bar-fill { height: 100%; width: 0; background: #16a34a; transition: width 0.3s, background 0.3s; }
+    .bar-next { height: 100%; width: 0; transition: width 0.3s; background: repeating-linear-gradient(45deg, #f97316 0 5px, #fed7aa 5px 10px); }
+    .sugar-note { font-size: 0.8rem; color: var(--text-muted); }
+    .weight-row { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; }
+    .weight-row input { flex: 1; min-width: 0; accent-color: var(--primary); }
+    .weight-row output { min-width: 56px; text-align: right; color: #c2410c; }
+
+    .log-btn { background: var(--primary-hover); }
+    .log-btn:hover { background: #c2410c; }
+    .log-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; }
+    .log-list li { display: flex; align-items: center; gap: 8px; background: #faf8f5; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .log-list span { flex: 1; min-width: 0; }
+    .log-list b { white-space: nowrap; color: #c2410c; }
+    .log-list button, .log-foot button { border: none; background: #f1f5f9; color: #475569; border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 0.82rem; }
+    .log-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; }
+
+    button.btn-option { font-family: inherit; color: inherit; }
+    button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #0284c7; outline-offset: 2px; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 50; white-space: nowrap; }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 820px) {
+      .container { grid-template-columns: minmax(0, 1fr); grid-template-areas: "preview" "menu" "stats"; grid-template-rows: none; gap: 14px; }
+      header h1 { font-size: 1.4rem; }
+      .menu { position: static; }
+      .preview { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 0 0 20px 20px; }
+      #toppingGroup .btn-option { min-width: 40%; }
+      .preview .section-title { display: none; }
+      .preview .cup-area { zoom: 0.5; flex: none; width: 190px; padding-top: 30px; height: 255px; }
+      .preview .calorie-box { flex: 1; min-width: 0; padding: 8px; }
+      .preview .calorie-num { font-size: 1.8rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🧋 BobaFit 手搖飲熱量換算器 Pro</h1>
+    <p>自訂專屬手搖杯，即時預覽茶色、配料層與運動消耗代價！</p>
+  </header>
+
+  <div class="container">
+    <!-- 杯子預覽（手機版固定於上方） -->
+    <div class="card preview">
+      <div class="section-title">✨ 杯中真實視覺呈現</div>
+      
+      <div class="cup-area">
+        <div class="cup-wrapper" id="cupWrapper">
+          <div class="straw" id="straw"></div>
+          <div class="cup-rim"></div>
+          <div class="cup-body" id="cupBody">
+            <div class="liquid" id="liquidBox">
+              <div class="ice-cubes" id="iceCubes">
+                <div class="ice"></div>
+                <div class="ice" style="transform: rotate(-15deg);"></div>
+              </div>
+              <div id="toppingContainer" style="width:100%; display:flex; flex-direction:column-reverse;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="calorie-box">
+        <div style="font-size: 0.85rem; color: var(--text-muted);">本杯估算總熱量</div>
+        <div class="calorie-num"><span id="totalCal">60</span> <span style="font-size: 1.2rem; font-weight: 500;">kcal</span></div>
+        <div class="food-equiv" id="foodEquiv">相當於約 0.2 碗白飯 🍚</div>
+        <span class="badge" id="warnBadge" style="background:#dcfce7; color:#166534;">負擔輕盈 🌱</span>
+      </div>
+    </div>
+
+    <!-- 左側選單 -->
+    <div class="card menu">
+      <div class="section-title">📏 0. 杯型容量</div>
+      <div class="btn-group" id="sizeGroup">
+        <button type="button" class="btn-option active" aria-pressed="true" data-name="中杯" data-scale="1.0">中杯 500ml</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-name="大杯" data-scale="1.4">大杯 700ml</button>
+      </div>
+
+      <div class="section-title">🍵 1. 茶湯基底</div>
+      <div class="btn-group" id="baseGroup">
+        <button type="button" class="btn-option active" aria-pressed="true" data-type="base" data-name="無糖青茶" data-cal="0" data-color="#f59e0b">無糖青茶</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-type="base" data-name="鮮奶茶" data-cal="160" data-color="#fed7aa">鮮奶茶</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-type="base" data-name="厚奶茶" data-cal="280" data-color="#d97706">厚奶茶</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-type="base" data-name="抹茶拿鐵" data-cal="220" data-color="#84cc16">抹茶拿鐵</button>
+      </div>
+
+      <div class="section-title">🍬 2. 甜度設定</div>
+      <div class="btn-group" id="sugarGroup">
+        <button type="button" class="btn-option" aria-pressed="false" data-type="sugar" data-name="無糖" data-ratio="0">無糖 (0g)</button>
+        <button type="button" class="btn-option active" aria-pressed="true" data-type="sugar" data-name="微糖" data-ratio="0.3">微糖 (15g)</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-type="sugar" data-name="半糖" data-ratio="0.5">半糖 (25g)</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-type="sugar" data-name="全糖" data-ratio="1">全糖 (50g)</button>
+      </div>
+
+      <div class="section-title">🧊 3. 冰塊溫度</div>
+      <div class="btn-group" id="iceGroup">
+        <button type="button" class="btn-option" aria-pressed="false" data-name="完全去冰" data-ice="0">完全去冰</button>
+        <button type="button" class="btn-option active" aria-pressed="true" data-name="微冰" data-ice="2">微冰</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-name="正常冰" data-ice="3">正常冰</button>
+      </div>
+
+      <div class="section-title">🧋 4. 加料區（可複選）</div>
+      <div class="btn-group" id="toppingGroup">
+        <button type="button" class="btn-option" aria-pressed="false" data-name="波霸珍珠" data-cal="261" data-top="pearl">波霸珍珠 (+261 kcal)</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-name="椰果" data-cal="141" data-top="jelly">椰果 (+141 kcal)</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-name="布丁" data-cal="110" data-top="pudding">布丁 (+110 kcal)</button>
+        <button type="button" class="btn-option" aria-pressed="false" data-name="仙草凍" data-cal="77" data-top="grass">仙草凍 (+77 kcal)</button>
+      </div>
+
+      <div class="action-bar">
+        <button class="action-btn btn-random" id="randomBtn">🎲 幫我隨機抽一杯！</button>
+        <button class="action-btn btn-reset" id="resetBtn">🔄 恢復預設</button>
+      </div>
+    </div>
+
+    <!-- 糖量、運動與紀錄 -->
+    <div class="card stats-card">
+      <div class="sugar-box">
+        <div class="sugar-head"><span>🍬 今日糖量 vs. 每日建議上限</span><b id="sugarText">0 / 45 g</b></div>
+        <div class="bar"><div class="bar-fill" id="sugarBar"></div><div class="bar-next" id="sugarNext"></div></div>
+        <div class="sugar-note" id="sugarNote"></div>
+      </div>
+
+      <div class="weight-row">
+        <label for="weightRange">⚖️ 我的體重</label>
+        <input type="range" id="weightRange" min="35" max="120" step="1" value="60">
+        <output id="weightOut" for="weightRange">60 kg</output>
+      </div>
+
+      <div class="section-title">🏃 想消耗這杯，需要運動：</div>
+      <div class="exercise-grid">
+        <div class="exercise-box">
+          <div class="exercise-title">慢跑 (8km/h)</div>
+          <div class="exercise-val" id="runVal">1.0 km</div>
+        </div>
+        <div class="exercise-box">
+          <div class="exercise-title">跳繩 (快)</div>
+          <div class="exercise-val" id="ropeVal">6 分鐘</div>
+        </div>
+        <div class="exercise-box">
+          <div class="exercise-title">上樓梯</div>
+          <div class="exercise-val" id="stairsVal">600 階</div>
+        </div>
+      </div>
+
+      <button class="share-btn log-btn" id="logBtn">➕ 記錄這杯到今日</button>
+      <button class="share-btn" id="shareBtn">📋 複製今日手搖飲小卡</button>
+
+      <div class="section-title">📒 今日紀錄</div>
+      <ul class="log-list" id="logList"></ul>
+      <div class="log-foot"><span id="logSum"></span><button id="clearBtn">全部清除</button></div>
+    </div>
+  </div>
+
+  <details class="card source-card">
+    <summary>📚 數據來源與計算方式</summary>
+    <ul>
+      <li><b>糖量</b>：大杯全糖烏龍茶約 700ml、外加糖約 57.4g（<a href="https://www.mohw.gov.tw/cp-2704-37231-1.html" target="_blank" rel="noopener">國健署，2017</a>），換算為每 ml 0.082g，再乘容量與甜度比例（微糖 30%、半糖 50%，為本站假設）。每克糖 4 kcal。</li>
+      <li><b>配料</b>：市售一份的熱量，珍珠 261、椰果 141、布丁 110、仙草 77 kcal（<a href="https://health.udn.com/health/story/6037/7040623" target="_blank" rel="noopener">營養師程涵宇整理，2023</a>）。各店差異大，例如另一份整理中大杯珍珠為 200、椰果為 65 kcal（<a href="https://health.tvbs.com.tw/nutrition/336819" target="_blank" rel="noopener">營養師郭彥廷，2022</a>）。配料不隨杯型放大。</li>
+      <li><b>運動</b>：慢跑 8.2、跳繩（快）12.6、上樓梯 8.4，單位為 kcal／公斤／小時（<a href="https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=571&amp;pid=9738" target="_blank" rel="noopener">國健署各類運動消耗熱量表</a>）。</li>
+      <li><b>茶底</b>：鮮奶茶 160、厚奶茶 280、抹茶拿鐵 220 kcal（中杯）為本站估算值，無官方出處；大杯乘 1.4。</li>
+      <li><b>每日糖量上限</b>：添加糖不超過總熱量 10%（<a href="https://www.mohw.gov.tw/cp-2704-42064-1.html" target="_blank" rel="noopener">國健署國民飲食指標</a>）。總熱量以輕度工作者 30 kcal／公斤估算，60 公斤為 45g。進度條只計甜度糖，未計配料與奶類本身的糖。</li>
+      <li><b>白飯</b>：以一碗 280 kcal 估算。</li>
+      <li>結果僅供參考，實際數值以店家標示為準。</li>
+    </ul>
+  </details>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    // ===== 計算常數（出處見頁面下方「數據來源」） =====
+    const SUGAR_G_PER_ML = 57.4 / 700;  // 國健署：大杯全糖烏龍茶約 700ml，外加糖約 57.4g
+    const KCAL_PER_G_SUGAR = 4;
+    const RICE_KCAL = 280;
+    const MET = { run: 8.2, rope: 12.6, stairs: 8.4 };  // 國健署：每公斤每小時消耗大卡
+    const RUN_KMH = 8;
+    let weight = 60;
+
+    let sizeScale = 1.0;
+    let baseCal = 0;
+    let baseName = "無糖青茶";
+    let teaColor = "#f59e0b";
+    let sugarRatio = 0.3;
+    let sugarName = "微糖";
+    let iceCount = 2;
+    let activeToppings = new Map();
+    let batching = false;   // 批次操作時暫停重繪，避免連續觸發抖動
+    let lastTotal = 0;
+
+    const cupWrapper = document.getElementById('cupWrapper');
+    const cupBody = document.getElementById('cupBody');
+    const straw = document.getElementById('straw');
+    const liquidBox = document.getElementById('liquidBox');
+    const iceCubes = document.getElementById('iceCubes');
+    const toppingContainer = document.getElementById('toppingContainer');
+    const totalCalEl = document.getElementById('totalCal');
+    const warnBadge = document.getElementById('warnBadge');
+    const foodEquiv = document.getElementById('foodEquiv');
+    const runVal = document.getElementById('runVal');
+    const ropeVal = document.getElementById('ropeVal');
+    const stairsVal = document.getElementById('stairsVal');
+
+    function bindRadio(groupId, onSelect) {
+      const btns = document.querySelectorAll(`#${groupId} .btn-option`);
+      btns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          btns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          onSelect(btn);
+          updateApp();
+        });
+      });
+    }
+
+    bindRadio('sizeGroup', (btn) => {
+      sizeScale = parseFloat(btn.dataset.scale);
+      if (sizeScale > 1) {
+        cupBody.classList.add('large-cup');
+        straw.classList.add('large-straw');
+      } else {
+        cupBody.classList.remove('large-cup');
+        straw.classList.remove('large-straw');
+      }
+    });
+
+    bindRadio('baseGroup', (btn) => {
+      baseCal = parseInt(btn.dataset.cal);
+      baseName = btn.dataset.name;
+      teaColor = btn.dataset.color;
+    });
+
+    bindRadio('sugarGroup', (btn) => {
+      sugarRatio = parseFloat(btn.dataset.ratio);
+      sugarName = btn.dataset.name;
+    });
+
+    bindRadio('iceGroup', (btn) => {
+      iceCount = parseInt(btn.dataset.ice);
+    });
+
+    const toppingBtns = document.querySelectorAll('#toppingGroup .btn-option');
+    toppingBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.classList.toggle('active');
+        const key = btn.dataset.top;
+        const cal = parseInt(btn.dataset.cal);
+        const name = btn.dataset.name;
+
+        if (btn.classList.contains('active')) {
+          activeToppings.set(key, { cal, name });
+        } else {
+          activeToppings.delete(key);
+        }
+        updateApp();
+      });
+    });
+
+    // 配料以「份」計算，不隨杯型放大；茶底與糖依容量計算
+    function calcSugar(ratio = sugarRatio) {
+      return SUGAR_G_PER_ML * 500 * sizeScale * ratio;
+    }
+
+    function calcTotal() {
+      let toppingCal = 0;
+      activeToppings.forEach(item => toppingCal += item.cal);
+      return Math.round(baseCal * sizeScale + calcSugar() * KCAL_PER_G_SUGAR + toppingCal);
+    }
+
+    function minutesFor(total, met) {
+      return total / (met * weight / 60);
+    }
+
+    // 國健署：添加糖不超過總熱量 10%；輕度工作者每日熱量以 30 kcal/公斤估算
+    function sugarLimit() {
+      return weight * 30 * 0.10 / KCAL_PER_G_SUGAR;
+    }
+
+    function updateSugarBar() {
+      const limit = sugarLimit();
+      const done = todayLog().reduce((s, x) => s + x.sugar, 0);   // 已記錄
+      const next = calcSugar();                                   // 目前這杯（尚未記錄）
+      const after = done + next;
+      const pct = after / limit * 100;
+      const donePct = Math.min(done / limit * 100, 100);
+      const bar = document.getElementById('sugarBar');
+      bar.style.width = donePct + '%';
+      bar.style.background = done > limit ? '#dc2626' : done / limit > 0.6 ? '#f59e0b' : '#16a34a';
+      document.getElementById('sugarNext').style.width = Math.min(next / limit * 100, 100 - donePct) + '%';
+      document.getElementById('sugarText').innerText = `已記錄 ${done.toFixed(1)} / ${limit.toFixed(1)} g`;
+      document.getElementById('sugarNote').innerText = `再喝目前這杯（+${next.toFixed(1)} g）共 ${after.toFixed(1)} g，` + (after > limit
+        ? `超過上限 ${(after - limit).toFixed(1)} g（${Math.round(pct)}%）⚠️`
+        : `佔上限 ${Math.round(pct)}%，還剩 ${(limit - after).toFixed(1)} g`);
+    }
+
+    // ===== 今日紀錄：存在瀏覽器 localStorage，換日自動歸零 =====
+    let logCache = { date: '', items: [] };
+
+    function todayKey() {
+      const n = new Date();
+      return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`;
+    }
+
+    function todayLog() {
+      if (logCache.date !== todayKey()) logCache = { date: todayKey(), items: [] };
+      return logCache.items;
+    }
+
+    function loadLog() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('bobafit-log'));
+        if (saved && saved.date === todayKey() && Array.isArray(saved.items)) {
+          logCache = { date: saved.date, items: saved.items.filter(x => x && typeof x.name === 'string' && Number.isFinite(x.kcal) && Number.isFinite(x.sugar)) };
+        }
+      } catch (e) {}
+    }
+
+    function saveLog() {
+      try { localStorage.setItem('bobafit-log', JSON.stringify(logCache)); } catch (e) {}
+      renderLog();
+      updateSugarBar();
+    }
+
+    function drinkName() {
+      const pick = id => document.querySelector(`#${id} .active`).dataset.name;
+      const tops = [...activeToppings.values()].map(x => x.name).join('、');
+      return `${pick('sizeGroup')}${baseName}（${sugarName}、${pick('iceGroup')}）${tops ? ' + ' + tops : ''}`;
+    }
+
+    function renderLog() {
+      const items = todayLog();
+      const list = document.getElementById('logList');
+      list.innerHTML = '';
+      items.forEach((x, i) => {
+        const li = document.createElement('li');
+        const name = document.createElement('span');
+        name.textContent = x.name;
+        const kcal = document.createElement('b');
+        kcal.textContent = `${x.kcal} kcal`;
+        const del = document.createElement('button');
+        del.textContent = '刪除';
+        del.addEventListener('click', () => { items.splice(i, 1); saveLog(); });
+        li.append(name, kcal, del);
+        list.appendChild(li);
+      });
+      const sum = k => items.reduce((s, x) => s + x[k], 0);
+      document.getElementById('logSum').innerText = items.length
+        ? `共 ${items.length} 杯，${sum('kcal')} kcal、糖 ${sum('sugar').toFixed(1)} g`
+        : '今天還沒有紀錄';
+      document.getElementById('clearBtn').hidden = items.length === 0;
+    }
+
+    document.getElementById('logBtn').addEventListener('click', () => {
+      todayLog().push({ name: drinkName(), kcal: calcTotal(), sugar: calcSugar() });
+      saveLog();
+      showToast('已加入今日紀錄 ✅');
+    });
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      logCache.items = [];
+      saveLog();
+    });
+
+    const weightRange = document.getElementById('weightRange');
+    weightRange.addEventListener('input', () => {
+      weight = parseInt(weightRange.value);
+      document.getElementById('weightOut').innerText = weight + ' kg';
+      try { localStorage.setItem('bobafit-weight', weight); } catch (e) {}
+      updateApp();
+    });
+
+    function restoreWeight() {
+      let saved = NaN;
+      try { saved = parseInt(localStorage.getItem('bobafit-weight')); } catch (e) {}
+      if (saved >= 35 && saved <= 120) {
+        weight = saved;
+        weightRange.value = saved;
+        document.getElementById('weightOut').innerText = saved + ' kg';
+      }
+    }
+
+    function updateSugarLabels() {
+      document.querySelectorAll('#sugarGroup .btn-option').forEach(btn => {
+        btn.innerText = `${btn.dataset.name} (${calcSugar(parseFloat(btn.dataset.ratio)).toFixed(1)}g)`;
+      });
+    }
+
+    function updateApp() {
+      if (batching) return;
+      const total = calcTotal();
+      document.querySelectorAll('.btn-option').forEach(b => b.setAttribute('aria-pressed', b.classList.contains('active')));
+      updateSugarLabels();
+      updateSugarBar();
+      totalCalEl.innerText = total;
+
+      liquidBox.style.background = teaColor;
+
+      iceCubes.innerHTML = '';
+      for (let i = 0; i < iceCount; i++) {
+        const ice = document.createElement('div');
+        ice.className = 'ice';
+        ice.style.transform = `rotate(${i % 2 === 0 ? 12 : -15}deg)`;
+        iceCubes.appendChild(ice);
+      }
+
+      toppingContainer.innerHTML = '';
+      activeToppings.forEach((_, key) => {
+        const div = document.createElement('div');
+        div.className = `topping-layer topping-${key}`;
+        div.style.height = '24px';
+        toppingContainer.appendChild(div);
+      });
+
+      foodEquiv.innerText = `相當於約 ${(total / RICE_KCAL).toFixed(1)} 碗白飯 🍚`;
+
+      cupWrapper.classList.remove('shake');
+      if (total <= 250) {
+        warnBadge.innerText = "負擔輕盈 🌱";
+        warnBadge.style.background = "#dcfce7";
+        warnBadge.style.color = "#166534";
+      } else if (total <= 500) {
+        warnBadge.innerText = "偶爾享受 🧋";
+        warnBadge.style.background = "#fef9c3";
+        warnBadge.style.color = "#854d0e";
+      } else {
+        warnBadge.innerText = "熱量炸彈 💥 建議分次喝！";
+        warnBadge.style.background = "#fee2e2";
+        warnBadge.style.color = "#991b1b";
+        if (lastTotal <= 500) {   // 只在「跨過」500 kcal 時抖動一次
+          void cupWrapper.offsetWidth;
+          cupWrapper.classList.add('shake');
+        }
+      }
+      lastTotal = total;
+
+      runVal.innerText = (minutesFor(total, MET.run) / 60 * RUN_KMH).toFixed(1) + " km";
+      ropeVal.innerText = Math.round(minutesFor(total, MET.rope)) + " 分鐘";
+      stairsVal.innerText = Math.round(minutesFor(total, MET.stairs)) + " 分鐘";
+    }
+
+    function batch(fn) {
+      batching = true;
+      fn();
+      batching = false;
+      updateApp();
+    }
+
+    document.getElementById('randomBtn').addEventListener('click', () => batch(() => {
+      ['sizeGroup', 'baseGroup', 'sugarGroup', 'iceGroup'].forEach(id => {
+        const opts = document.querySelectorAll(`#${id} .btn-option`);
+        opts[Math.floor(Math.random() * opts.length)].click();
+      });
+      toppingBtns.forEach(btn => {
+        if (btn.classList.contains('active') !== (Math.random() > 0.5)) btn.click();
+      });
+    }));
+
+    document.getElementById('resetBtn').addEventListener('click', () => batch(() => {
+      document.querySelector('#sizeGroup .btn-option').click();
+      document.querySelector('#baseGroup .btn-option').click();
+      document.querySelectorAll('#sugarGroup .btn-option')[1].click();
+      document.querySelectorAll('#iceGroup .btn-option')[1].click();
+      toppingBtns.forEach(btn => {
+        if (btn.classList.contains('active')) btn.click();
+      });
+    }));
+
+    document.getElementById('shareBtn').addEventListener('click', () => {
+      const text = `【今日手搖飲特調】\n🥤 品項：${drinkName()}\n🔥 總熱量：${totalCalEl.innerText} kcal\n🏃 需慢跑：${runVal.innerText}`;
+
+      copyText(text).then(ok => showToast(ok ? '已複製飲料小卡 📋' : '無法複製，請改用其他瀏覽器'));
+    });
+
+    // 剪貼簿 API 不可用時改用 execCommand
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (err) {}
+        ta.remove();
+        return ok;
+      }
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    restoreWeight();
+    loadLog();
+    renderLog();
+    updateApp();
+  </script>
+</body>
+</html>
