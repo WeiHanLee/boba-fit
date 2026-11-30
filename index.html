@@ -103,7 +103,7 @@
     .liquid { width: 100%; height: 88%; background: var(--tea-color); transition: background 0.4s ease; position: relative; display: flex; flex-direction: column-reverse; }
     
     /* 冰塊視覺 */
-    .ice-cubes { position: absolute; top: 6px; width: 100%; display: flex; justify-content: center; gap: 6px; z-index: 4; }
+    .ice-cubes { position: absolute; top: 6px; width: 100%; display: flex; justify-content: space-around; padding: 0 8px; z-index: 4; }
     .ice { width: 22px; height: 18px; background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 4px; transform: rotate(12deg); backdrop-filter: blur(1px); }
     
     /* 配料沉積層（色彩重調，告別撞色） */
@@ -145,8 +145,9 @@
 
     .sugar-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
     .sugar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
-    .bar { height: 12px; background: #f1f5f9; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+    .bar { display: flex; height: 12px; background: #f1f5f9; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
     .bar-fill { height: 100%; width: 0; background: #16a34a; transition: width 0.3s, background 0.3s; }
+    .bar-next { height: 100%; width: 0; transition: width 0.3s; background: repeating-linear-gradient(45deg, #f97316 0 5px, #fed7aa 5px 10px); }
     .sugar-note { font-size: 0.8rem; color: var(--text-muted); }
     .weight-row { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; }
     .weight-row input { flex: 1; min-width: 0; accent-color: var(--primary); }
@@ -171,6 +172,7 @@
       header h1 { font-size: 1.4rem; }
       .menu { position: static; }
       .preview { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 0 0 20px 20px; }
+      #toppingGroup .btn-option { min-width: 40%; }
       .preview .section-title { display: none; }
       .preview .cup-area { zoom: 0.5; flex: none; width: 190px; padding-top: 30px; height: 255px; }
       .preview .calorie-box { flex: 1; min-width: 0; padding: 8px; }
@@ -265,8 +267,8 @@
     <!-- 糖量、運動與紀錄 -->
     <div class="card stats-card">
       <div class="sugar-box">
-        <div class="sugar-head"><span>🍬 今日糖量（已記錄＋這杯）</span><b id="sugarText">0 / 45 g</b></div>
-        <div class="bar"><div class="bar-fill" id="sugarBar"></div></div>
+        <div class="sugar-head"><span>🍬 今日糖量 vs. 每日建議上限</span><b id="sugarText">0 / 45 g</b></div>
+        <div class="bar"><div class="bar-fill" id="sugarBar"></div><div class="bar-next" id="sugarNext"></div></div>
         <div class="sugar-note" id="sugarNote"></div>
       </div>
 
@@ -426,15 +428,19 @@
 
     function updateSugarBar() {
       const limit = sugarLimit();
-      const grams = todayLog().reduce((s, x) => s + x.sugar, 0) + calcSugar();
-      const pct = grams / limit * 100;
+      const done = todayLog().reduce((s, x) => s + x.sugar, 0);   // 已記錄
+      const next = calcSugar();                                   // 目前這杯（尚未記錄）
+      const after = done + next;
+      const pct = after / limit * 100;
+      const donePct = Math.min(done / limit * 100, 100);
       const bar = document.getElementById('sugarBar');
-      bar.style.width = Math.min(pct, 100) + '%';
-      bar.style.background = pct > 100 ? '#dc2626' : pct > 60 ? '#f59e0b' : '#16a34a';
-      document.getElementById('sugarText').innerText = `${grams.toFixed(1)} / ${limit.toFixed(1)} g`;
-      document.getElementById('sugarNote').innerText = pct > 100
-        ? `已超過建議上限 ${(grams - limit).toFixed(1)} g（${Math.round(pct)}%）`
-        : `佔建議上限 ${Math.round(pct)}%，還剩 ${(limit - grams).toFixed(1)} g`;
+      bar.style.width = donePct + '%';
+      bar.style.background = done > limit ? '#dc2626' : done / limit > 0.6 ? '#f59e0b' : '#16a34a';
+      document.getElementById('sugarNext').style.width = Math.min(next / limit * 100, 100 - donePct) + '%';
+      document.getElementById('sugarText').innerText = `已記錄 ${done.toFixed(1)} / ${limit.toFixed(1)} g`;
+      document.getElementById('sugarNote').innerText = `再喝目前這杯（+${next.toFixed(1)} g）共 ${after.toFixed(1)} g，` + (after > limit
+        ? `超過上限 ${(after - limit).toFixed(1)} g（${Math.round(pct)}%）⚠️`
+        : `佔上限 ${Math.round(pct)}%，還剩 ${(limit - after).toFixed(1)} g`);
     }
 
     // ===== 今日紀錄：存在瀏覽器 localStorage，換日自動歸零 =====
