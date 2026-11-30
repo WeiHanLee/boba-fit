@@ -139,6 +139,15 @@
     .source-card summary { cursor: pointer; font-weight: 700; color: #334155; }
     .source-card ul { margin: 10px 0 0 20px; color: #475569; }
     .source-card a { color: #c2410c; }
+
+    .sugar-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .sugar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.88rem; }
+    .bar { height: 12px; background: #f1f5f9; border-radius: 6px; overflow: hidden; margin: 8px 0 6px; }
+    .bar-fill { height: 100%; width: 0; background: #16a34a; transition: width 0.3s, background 0.3s; }
+    .sugar-note { font-size: 0.8rem; color: var(--text-muted); }
+    .weight-row { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; font-weight: 600; }
+    .weight-row input { flex: 1; min-width: 0; accent-color: var(--primary); }
+    .weight-row output { min-width: 56px; text-align: right; color: #c2410c; }
   </style>
 </head>
 <body>
@@ -221,6 +230,18 @@
         <span class="badge" id="warnBadge" style="background:#dcfce7; color:#166534;">負擔輕盈 🌱</span>
       </div>
 
+      <div class="sugar-box">
+        <div class="sugar-head"><span>🍬 糖量 vs. 每日建議上限</span><b id="sugarText">0 / 45 g</b></div>
+        <div class="bar"><div class="bar-fill" id="sugarBar"></div></div>
+        <div class="sugar-note" id="sugarNote"></div>
+      </div>
+
+      <div class="weight-row">
+        <label for="weightRange">⚖️ 我的體重</label>
+        <input type="range" id="weightRange" min="35" max="120" step="1" value="60">
+        <output id="weightOut" for="weightRange">60 kg</output>
+      </div>
+
       <div class="section-title">🏃 想消耗這杯，需要運動：</div>
       <div class="exercise-grid">
         <div class="exercise-box">
@@ -248,6 +269,7 @@
       <li><b>配料</b>：市售一份的熱量，珍珠 261、椰果 141、布丁 110、仙草 77 kcal（<a href="https://health.udn.com/health/story/6037/7040623" target="_blank" rel="noopener">營養師程涵宇整理，2023</a>）。各店差異大，例如另一份整理中大杯珍珠為 200、椰果為 65 kcal（<a href="https://health.tvbs.com.tw/nutrition/336819" target="_blank" rel="noopener">營養師郭彥廷，2022</a>）。配料不隨杯型放大。</li>
       <li><b>運動</b>：慢跑 8.2、跳繩（快）12.6、上樓梯 8.4，單位為 kcal／公斤／小時（<a href="https://www.hpa.gov.tw/Pages/Detail.aspx?nodeid=571&amp;pid=9738" target="_blank" rel="noopener">國健署各類運動消耗熱量表</a>）。</li>
       <li><b>茶底</b>：鮮奶茶 160、厚奶茶 280、抹茶拿鐵 220 kcal（中杯）為本站估算值，無官方出處；大杯乘 1.4。</li>
+      <li><b>每日糖量上限</b>：添加糖不超過總熱量 10%（<a href="https://www.mohw.gov.tw/cp-2704-42064-1.html" target="_blank" rel="noopener">國健署國民飲食指標</a>）。總熱量以輕度工作者 30 kcal／公斤估算，60 公斤為 45g。進度條只計甜度糖，未計配料與奶類本身的糖。</li>
       <li><b>白飯</b>：以一碗 280 kcal 估算。</li>
       <li>結果僅供參考，實際數值以店家標示為準。</li>
     </ul>
@@ -356,6 +378,42 @@
       return total / (met * weight / 60);
     }
 
+    // 國健署：添加糖不超過總熱量 10%；輕度工作者每日熱量以 30 kcal/公斤估算
+    function sugarLimit() {
+      return weight * 30 * 0.10 / KCAL_PER_G_SUGAR;
+    }
+
+    function updateSugarBar() {
+      const limit = sugarLimit();
+      const grams = calcSugar();
+      const pct = grams / limit * 100;
+      const bar = document.getElementById('sugarBar');
+      bar.style.width = Math.min(pct, 100) + '%';
+      bar.style.background = pct > 100 ? '#dc2626' : pct > 60 ? '#f59e0b' : '#16a34a';
+      document.getElementById('sugarText').innerText = `${grams.toFixed(1)} / ${limit.toFixed(1)} g`;
+      document.getElementById('sugarNote').innerText = pct > 100
+        ? `已超過建議上限 ${(grams - limit).toFixed(1)} g（${Math.round(pct)}%）`
+        : `佔建議上限 ${Math.round(pct)}%，還剩 ${(limit - grams).toFixed(1)} g`;
+    }
+
+    const weightRange = document.getElementById('weightRange');
+    weightRange.addEventListener('input', () => {
+      weight = parseInt(weightRange.value);
+      document.getElementById('weightOut').innerText = weight + ' kg';
+      try { localStorage.setItem('bobafit-weight', weight); } catch (e) {}
+      updateApp();
+    });
+
+    function restoreWeight() {
+      let saved = NaN;
+      try { saved = parseInt(localStorage.getItem('bobafit-weight')); } catch (e) {}
+      if (saved >= 35 && saved <= 120) {
+        weight = saved;
+        weightRange.value = saved;
+        document.getElementById('weightOut').innerText = saved + ' kg';
+      }
+    }
+
     function updateSugarLabels() {
       document.querySelectorAll('#sugarGroup .btn-option').forEach(btn => {
         btn.innerText = `${btn.dataset.name} (${calcSugar(parseFloat(btn.dataset.ratio)).toFixed(1)}g)`;
@@ -366,6 +424,7 @@
       if (batching) return;
       const total = calcTotal();
       updateSugarLabels();
+      updateSugarBar();
       totalCalEl.innerText = total;
 
       liquidBox.style.background = teaColor;
@@ -453,6 +512,7 @@
       });
     });
 
+    restoreWeight();
     updateApp();
   </script>
 </body>
